@@ -204,6 +204,7 @@ namespace UnitConverterUnitTests
         TEST_METHOD(UnitConverterTestBackspace);
         TEST_METHOD(UnitConverterTestBackspaceBasic);
         TEST_METHOD(UnitConverterTestClear);
+        TEST_METHOD(UnitConverterTestNegateThenDigits);
         TEST_METHOD(UnitConverterTestScientificInputs);
         TEST_METHOD(UnitConverterTestSupplementaryResultRounding);
         TEST_METHOD(UnitConverterTestMaxDigitsReached);
@@ -325,6 +326,32 @@ namespace UnitConverterUnitTests
         s_unitConverter->SendCommand(Command::Clear);
 
         VERIFY_IS_TRUE(s_testVMCallback->CheckDisplayValues(wstring(L"0"), wstring(L"0")));
+    }
+
+    // Pressing +/- on an empty input and then typing digits must not leave a leading zero behind (e.g. "-05")
+    void UnitConverterTest::UnitConverterTestNegateThenDigits()
+    {
+        s_unitConverter->SetCurrentCategory(s_testLength);
+
+        // '-' then '5' => "-5"
+        s_unitConverter->SendCommand(Command::Negate);
+        s_unitConverter->SendCommand(Command::Five);
+        VERIFY_IS_TRUE(s_testVMCallback->CheckDisplayValues(wstring(L"-5"), wstring(L"-5")));
+
+        // '-' then '0' '.' '5' => "-0.5"
+        s_unitConverter->SendCommand(Command::Clear);
+        s_unitConverter->SendCommand(Command::Negate);
+        s_unitConverter->SendCommand(Command::Zero);
+        s_unitConverter->SendCommand(Command::Decimal);
+        s_unitConverter->SendCommand(Command::Five);
+        VERIFY_IS_TRUE(s_testVMCallback->CheckDisplayValues(wstring(L"-0.5"), wstring(L"-0.5")));
+
+        // '-' then '0' '0' => still "-0"
+        s_unitConverter->SendCommand(Command::Clear);
+        s_unitConverter->SendCommand(Command::Negate);
+        s_unitConverter->SendCommand(Command::Zero);
+        s_unitConverter->SendCommand(Command::Zero);
+        VERIFY_IS_TRUE(s_testVMCallback->CheckDisplayValues(wstring(L"-0"), wstring(L"-0")));
     }
 
     // Check the getter functions

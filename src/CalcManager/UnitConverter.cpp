@@ -410,7 +410,9 @@ void UnitConverter::SendCommand(Command command)
     }
     else
     {
-        clearFront = (m_currentDisplay == L"0");
+        // A lone zero, with or without a sign (e.g. after pressing +/- on an empty input), is only a placeholder
+        // that must be replaced by the first digit typed, otherwise we would end up with "-05".
+        clearFront = (m_currentDisplay == L"0" || m_currentDisplay == L"-0");
         clearBack =
             ((m_currentHasDecimal && m_currentDisplay.size() - 1 >= MAXIMUMDIGITSALLOWED)
              || (!m_currentHasDecimal && m_currentDisplay.size() >= MAXIMUMDIGITSALLOWED));
@@ -521,7 +523,12 @@ void UnitConverter::SendCommand(Command command)
 
     if (clearFront)
     {
-        m_currentDisplay.erase(0, 1);
+        // Drop the placeholder zero (which follows the sign, if any), but only if a digit was actually appended after it.
+        const size_t zeroIndex = (m_currentDisplay.front() == L'-') ? 1 : 0;
+        if (m_currentDisplay.size() > zeroIndex + 1)
+        {
+            m_currentDisplay.erase(zeroIndex, 1);
+        }
     }
     if (clearBack)
     {
