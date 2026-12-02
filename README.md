@@ -75,4 +75,3 @@ Copyright (c) Microsoft Corporation. All rights reserved.
 
 Licensed under the [MIT License](./LICENSE).
 
-this is Dharun trying to learn the open source contribution
