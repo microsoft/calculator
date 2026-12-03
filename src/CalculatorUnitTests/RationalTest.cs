@@ -54,6 +54,53 @@ namespace CalculatorEngineTests
         }
 
         [TestMethod]
+        public void TestShiftCountsOutsideSupportedRange()
+        {
+            foreach (int count in new[] { -100001, 100001, int.MinValue, int.MaxValue })
+            {
+                foreach (bool shiftLeft in new[] { false, true })
+                {
+                    try
+                    {
+                        _ = shiftLeft ? new Rational(4) << new Rational(count) : new Rational(4) >> new Rational(count);
+                        Assert.Fail("An out-of-range shift count must be rejected.");
+                    }
+                    catch (Exception ex)
+                    {
+                        Assert.AreEqual(CalcErr.CALC_E_DOMAIN.ToString(), ex.Message);
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
+        public void TestSupportedShiftCounts()
+        {
+            Assert.AreEqual(new Rational(8), new Rational(4) << new Rational(1));
+            Assert.AreEqual(new Rational(2), new Rational(4) >> new Rational(1));
+            Assert.AreEqual(new Rational(2), new Rational(4) << new Rational(-1));
+            Assert.AreEqual(new Rational(8), new Rational(4) >> new Rational(-1));
+            Assert.AreEqual(new Rational(4), new Rational(4) << new Rational(0));
+            Assert.AreEqual(new Rational(4), new Rational(4) >> new Rational(0));
+
+            foreach (int count in new[] { -100000, 100000 })
+            {
+                Assert.AreNotEqual(new Rational(0), new Rational(1) << new Rational(count));
+                Assert.AreNotEqual(new Rational(0), new Rational(1) >> new Rational(count));
+            }
+        }
+
+        [TestMethod]
+        public void TestZeroShiftPreservesFastPath()
+        {
+            foreach (int count in new[] { int.MinValue, int.MaxValue })
+            {
+                Assert.AreEqual(new Rational(0), new Rational(0) << new Rational(count));
+                Assert.AreEqual(new Rational(0), new Rational(0) >> new Rational(count));
+            }
+        }
+
+        [TestMethod]
         public void TestModuloInteger()
         {
             var res = RationalMath.Mod(new Rational(426), new Rational(56478));

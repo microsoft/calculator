@@ -9,4 +9,8 @@
     <RootNamespace>CalcManager</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="CalculatorUnitTests" />
+  </ItemGroup>
+
 </Project>

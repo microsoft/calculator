@@ -87,7 +87,7 @@ namespace CalcManager.CEngine
 
         private static readonly Dictionary<string, string> s_engineStrings = new Dictionary<string, string>();
 
-        private readonly bool m_fPrecedence;
+        internal bool m_fPrecedence;
         private readonly bool m_fIntegerMode;
         private readonly ICalcDisplay m_pCalcDisplay;
         private readonly IResourceProvider m_resourceProvider;
@@ -117,10 +117,10 @@ namespace CalcManager.CEngine
 
         private string m_numberString;
         private int m_nTempCom;
-        private int m_openParenCount;
+        internal int m_openParenCount;
         private readonly int[] m_nOp = new int[HistoryCollector.MAXPRECDEPTH];
-        private readonly int[] m_nPrecOp = new int[HistoryCollector.MAXPRECDEPTH];
-        private int m_precedenceOpCount;
+        internal readonly int[] m_nPrecOp = new int[HistoryCollector.MAXPRECDEPTH];
+        internal int m_precedenceOpCount;
         private int m_nLastCom;
         private AngleType m_angletype;
         private NUM_WIDTH m_numwidth;
@@ -441,10 +441,23 @@ namespace CalcManager.CEngine
 
         public void ProcessCommand(uint wParam)
         {
+            if (m_openParenCount < 0 || m_openParenCount > m_nOp.Length || m_precedenceOpCount < 0 || m_precedenceOpCount > m_nPrecOp.Length || m_openParenCount > m_precedenceOpCount)
+            {
+                ProcessCommandWorker(CCommand.IDC_CLEAR);
+                return;
+            }
+
             if (wParam == CCommand.IDC_SET_RESULT)
             {
                 wParam = CCommand.IDC_RECALL;
                 m_bSetCalcState = true;
+            }
+
+            // Insert multiplication before recording the new operand, preserving outer parentheses and pending operations.
+            if (!m_bError && m_nTempCom == CCommand.IDC_CLOSEP
+                && ((CalcUtils.IsDigitOpCode(wParam) && (wParam - CCommand.IDC_0) < m_radix) || (wParam == CCommand.IDC_PNT && !m_fIntegerMode)))
+            {
+                ProcessCommandWorker(CCommand.IDC_MUL);
             }
 
             ProcessCommandWorker(wParam);
@@ -498,10 +511,7 @@ namespace CalcManager.CEngine
                 m_bRecord = true;
                 m_input.Clear();
 
-                if (m_nLastCom != CCommand.IDC_CLOSEP)
-                {
-                    CheckAndAddLastBinOpToHistory();
-                }
+                CheckAndAddLastBinOpToHistory();
             }
 
             if (CalcUtils.IsDigitOpCode(wParam))
@@ -520,30 +530,6 @@ namespace CalcManager.CEngine
                     return;
                 }
 
-                if (m_nLastCom == CCommand.IDC_CLOSEP)
-                {
-                    m_nOpCode = CCommand.IDC_MUL;
-                    m_lastVal = m_currentVal;
-                    m_holdVal = 0;
-                    m_bNoPrevEqu = true;
-
-                    if (!m_HistoryCollector.FOpndAddedToHistory())
-                    {
-                        m_HistoryCollector.AddOpenBraceToHistory();
-                        m_HistoryCollector.AddOpndToHistory(m_numberString, m_currentVal);
-                        m_HistoryCollector.AddCloseBraceToHistory();
-                    }
-
-                    m_HistoryCollector.AddBinOpToHistory(m_nOpCode, m_fIntegerMode);
-                    m_bChangeOp = true;
-                    m_nPrevOpCode = 0;
-
-                    while (m_precedenceOpCount > 0)
-                    {
-                        m_precedenceOpCount--;
-                        m_nPrecOp[m_precedenceOpCount] = 0;
-                    }
-                }
                 DisplayNum();
                 return;
             }
@@ -593,8 +579,8 @@ namespace CalcManager.CEngine
                             }
                             else
                             {
-                                m_precedenceOpCount = HistoryCollector.MAXPRECDEPTH - 1;
                                 HandleErrorCommand(wParam);
+                                return;
                             }
                             m_precedenceOpCount++;
                             break;
@@ -803,24 +789,31 @@ namespace CalcManager.CEngine
 
                 case CCommand.IDC_OPENP:
                 case CCommand.IDC_CLOSEP:
-                    if ((m_openParenCount >= HistoryCollector.MAXPRECDEPTH && (wParam == CCommand.IDC_OPENP)) ||
-                        (m_openParenCount == 0 && (wParam != CCommand.IDC_OPENP)) ||
-                        (m_precedenceOpCount >= HistoryCollector.MAXPRECDEPTH && m_nPrecOp[m_precedenceOpCount - 1] != 0))
+                    if (wParam == CCommand.IDC_CLOSEP && m_openParenCount == 0)
                     {
-                        if (m_openParenCount == 0 && (wParam != CCommand.IDC_OPENP))
-                        {
-                            m_pCalcDisplay?.OnNoRightParenAdded();
-                        }
+                        m_pCalcDisplay?.OnNoRightParenAdded();
                         HandleErrorCommand(wParam);
                         break;
                     }
 
                     if (wParam == CCommand.IDC_OPENP)
                     {
+                        if (m_openParenCount == m_nOp.Length || m_precedenceOpCount == m_nPrecOp.Length)
+                        {
+                            HandleErrorCommand(wParam);
+                            break;
+                        }
+
                         if (CalcUtils.IsDigitOpCode((uint)m_nLastCom) || CalcUtils.IsUnaryOpCode((uint)m_nLastCom) ||
                             m_nLastCom == CCommand.IDC_PNT || m_nLastCom == CCommand.IDC_CLOSEP)
                         {
                             ProcessCommand(CCommand.IDC_MUL);
+                        }
+
+                        if (m_bError || m_precedenceOpCount == m_nPrecOp.Length)
+                        {
+                            HandleErrorCommand(wParam);
+                            break;
                         }
 
                         CheckAndAddLastBinOpToHistory();
@@ -829,10 +822,7 @@ namespace CalcManager.CEngine
                         m_parenVals[m_openParenCount] = m_lastVal;
                         m_nOp[m_openParenCount++] = (m_bChangeOp ? m_nOpCode : 0);
 
-                        if (m_precedenceOpCount < m_nPrecOp.Length)
-                        {
-                            m_nPrecOp[m_precedenceOpCount++] = 0;
-                        }
+                        m_nPrecOp[m_precedenceOpCount++] = 0;
 
                         m_lastVal = 0;
                         if (CalcUtils.IsBinOpCode((uint)m_nLastCom))
@@ -845,6 +835,12 @@ namespace CalcManager.CEngine
                     }
                     else
                     {
+                        if (Array.IndexOf(m_nPrecOp, 0, 0, m_precedenceOpCount) == -1)
+                        {
+                            ProcessCommand(CCommand.IDC_CLEAR);
+                            return;
+                        }
+
                         if (CalcUtils.IsBinOpCode((uint)m_nLastCom))
                         {
                             m_currentVal = m_lastVal;
@@ -858,8 +854,14 @@ namespace CalcManager.CEngine
                         m_currentVal = DoOperation(m_nOpCode, m_currentVal, m_lastVal);
                         m_nPrevOpCode = m_nOpCode;
 
-                        for (m_nOpCode = m_nPrecOp[--m_precedenceOpCount]; m_nOpCode != 0; m_nOpCode = m_nPrecOp[--m_precedenceOpCount])
+                        while (m_precedenceOpCount > 0)
                         {
+                            m_nOpCode = m_nPrecOp[--m_precedenceOpCount];
+                            if (m_nOpCode == 0)
+                            {
+                                break;
+                            }
+
                             int ni = NPrecedenceOfOp(m_nPrevOpCode);
                             int nx = NPrecedenceOfOp(m_nOpCode);
                             if (ni <= nx)
@@ -1024,31 +1026,6 @@ namespace CalcManager.CEngine
                     break;
 
                 case CCommand.IDC_PNT:
-                    if (m_nLastCom == CCommand.IDC_CLOSEP)
-                    {
-                        m_nOpCode = CCommand.IDC_MUL;
-                        m_lastVal = m_currentVal;
-                        m_holdVal = 0;
-                        m_bNoPrevEqu = true;
-
-                        if (!m_HistoryCollector.FOpndAddedToHistory())
-                        {
-                            m_HistoryCollector.AddOpenBraceToHistory();
-                            m_HistoryCollector.AddOpndToHistory(m_numberString, m_currentVal);
-                            m_HistoryCollector.AddCloseBraceToHistory();
-                        }
-
-                        m_HistoryCollector.AddBinOpToHistory(m_nOpCode, m_fIntegerMode);
-                        m_bChangeOp = true;
-                        m_nPrevOpCode = 0;
-
-                        while (m_precedenceOpCount > 0)
-                        {
-                            m_precedenceOpCount--;
-                            m_nPrecOp[m_precedenceOpCount] = 0;
-                        }
-                    }
-
                     if (m_bRecord && !m_fIntegerMode && m_input.TryAddDecimalPt())
                     {
                         DisplayNum();

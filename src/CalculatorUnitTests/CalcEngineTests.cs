@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+using System;
 using System.Collections.Generic;
 using CalcManager;
 using CalcManager.CalculationManager;
@@ -10,10 +11,26 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace CalculatorEngineTests
 {
+    internal sealed class CalcEngineDisplayTester : ICalcDisplay
+    {
+        public void SetPrimaryDisplay(string pszText, bool isError) { }
+        public void SetIsInError(bool isInError) { }
+        public void SetExpressionDisplay(List<Tuple<string, int>> tokens, List<IExpressionCommand> commands) { }
+        public void SetParenthesisNumber(uint count) { }
+        public void OnNoRightParenAdded() { }
+        public void MaxDigitsReached() { }
+        public void BinaryOperatorReceived() { }
+        public void OnHistoryItemAdded(uint addedItemIndex) { }
+        public void SetMemorizedNumbers(List<string> memorizedNumbers) { }
+        public void MemoryItemChanged(uint indexOfMemory) { }
+        public void InputChanged() { }
+    }
+
     [TestClass]
     public class CalcEngineTests
     {
         private const int MAX_HISTORY_SIZE = 20;
+        private readonly CalcEngineDisplayTester m_display = new CalcEngineDisplayTester();
         private CCalcEngine m_calcEngine;
         private IResourceProvider m_resourceProvider;
         private CalculatorHistory m_history;
@@ -28,7 +45,7 @@ namespace CalculatorEngineTests
                 false /* Respect Order of Operations */,
                 false /* Set to Integer Mode */,
                 m_resourceProvider,
-                null,
+                m_display,
                 m_history);
         }
 
@@ -212,6 +229,91 @@ namespace CalculatorEngineTests
             result = "123456,78,901,23456";
             Assert.AreEqual(result, m_calcEngine.GroupDigits(",", new List<uint> { 5, 3, 2 }, "1234567890123456", false), "Verify multigroup non-repeating grouping.");
             Assert.AreEqual(result, m_calcEngine.GroupDigits(",", new List<uint> { 5, 3, 2, 0, 0 }, "1234567890123456", false), "Verify expanded form multigroup non-repeating grouping.");
+        }
+
+        [TestMethod]
+        public void TestInvalidPrecedenceStackResets()
+        {
+            var invalidCounts = new[]
+            {
+                (0, HistoryCollector.MAXPRECDEPTH + 1),
+                (HistoryCollector.MAXPRECDEPTH + 1, HistoryCollector.MAXPRECDEPTH),
+                (1, 0)
+            };
+            foreach (var counts in invalidCounts)
+            {
+                m_calcEngine.m_openParenCount = counts.Item1;
+                m_calcEngine.m_precedenceOpCount = counts.Item2;
+
+                m_calcEngine.ProcessCommand(CCommand.IDC_5);
+
+                Assert.AreEqual(0, m_calcEngine.m_openParenCount);
+                Assert.AreEqual(0, m_calcEngine.m_precedenceOpCount);
+                m_calcEngine.ProcessCommand(CCommand.IDC_1);
+                m_calcEngine.ProcessCommand(CCommand.IDC_ADD);
+                m_calcEngine.ProcessCommand(CCommand.IDC_2);
+                m_calcEngine.ProcessCommand(CCommand.IDC_EQU);
+                Assert.AreEqual("3", m_calcEngine.GetCurrentResultForRadix(10, 32, false));
+            }
+        }
+
+        [TestMethod]
+        public void TestMissingParenthesisMarkerResets()
+        {
+            m_calcEngine.m_openParenCount = 1;
+            m_calcEngine.m_precedenceOpCount = 1;
+            m_calcEngine.m_nPrecOp[0] = CCommand.IDC_ADD;
+
+            m_calcEngine.ProcessCommand(CCommand.IDC_CLOSEP);
+
+            Assert.AreEqual(0, m_calcEngine.m_openParenCount);
+            Assert.AreEqual(0, m_calcEngine.m_precedenceOpCount);
+            m_calcEngine.ProcessCommand(CCommand.IDC_3);
+            m_calcEngine.ProcessCommand(CCommand.IDC_EQU);
+            Assert.AreEqual("3", m_calcEngine.GetCurrentResultForRadix(10, 32, false));
+        }
+
+        [TestMethod]
+        public void TestFullPrecedenceStackRejectsBinaryOperator()
+        {
+            m_calcEngine.m_fPrecedence = true;
+            for (int i = 0; i < HistoryCollector.MAXPRECDEPTH; i++)
+            {
+                m_calcEngine.ProcessCommand(CCommand.IDC_OPENP);
+            }
+            m_calcEngine.ProcessCommand(CCommand.IDC_1);
+            m_calcEngine.ProcessCommand(CCommand.IDC_ADD);
+            m_calcEngine.ProcessCommand(CCommand.IDC_2);
+            m_calcEngine.ProcessCommand(CCommand.IDC_MUL);
+            m_calcEngine.ProcessCommand(CCommand.IDC_EQU);
+
+            Assert.AreEqual("3", m_calcEngine.GetCurrentResultForRadix(10, 32, false));
+            Assert.AreEqual(0, m_calcEngine.m_openParenCount);
+            Assert.AreEqual(0, m_calcEngine.m_precedenceOpCount);
+        }
+
+        [TestMethod]
+        public void TestParenthesisMarkerCapacity()
+        {
+            m_calcEngine.m_fPrecedence = true;
+            m_calcEngine.ProcessCommand(CCommand.IDC_1);
+            m_calcEngine.ProcessCommand(CCommand.IDC_ADD);
+            m_calcEngine.ProcessCommand(CCommand.IDC_2);
+            m_calcEngine.ProcessCommand(CCommand.IDC_MUL);
+            for (int i = 0; i < HistoryCollector.MAXPRECDEPTH; i++)
+            {
+                m_calcEngine.ProcessCommand(CCommand.IDC_OPENP);
+            }
+
+            Assert.AreEqual(HistoryCollector.MAXPRECDEPTH - 1, m_calcEngine.m_openParenCount);
+            Assert.AreEqual(HistoryCollector.MAXPRECDEPTH, m_calcEngine.m_precedenceOpCount);
+
+            m_calcEngine.ProcessCommand(CCommand.IDC_1);
+            m_calcEngine.ProcessCommand(CCommand.IDC_EQU);
+
+            Assert.AreEqual("3", m_calcEngine.GetCurrentResultForRadix(10, 32, false));
+            Assert.AreEqual(0, m_calcEngine.m_openParenCount);
+            Assert.AreEqual(0, m_calcEngine.m_precedenceOpCount);
         }
     }
 }

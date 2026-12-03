@@ -351,6 +351,51 @@ namespace CalculatorManagerTest
         }
 
         [TestMethod]
+        public void CalculatorManagerTestNestedImplicitMultiplication()
+        {
+            var commands1 = new[]
+            {
+                Command.CommandOPENP, Command.CommandOPENP, Command.Command1, Command.CommandCLOSEP, Command.Command5,
+                Command.CommandCLOSEP, Command.Command5, Command.CommandEQU, Command.CommandNULL
+            };
+            TestDriver.Test("25", "((1) \u00D7 5) \u00D7 5=", commands1, true, true);
+
+            var commands2 = new[]
+            {
+                Command.Command2, Command.CommandADD, Command.CommandOPENP, Command.CommandOPENP,
+                Command.Command3, Command.CommandCLOSEP, Command.Command4, Command.CommandCLOSEP,
+                Command.Command5, Command.CommandEQU, Command.CommandNULL
+            };
+            TestDriver.Test("62", "2 + ((3) \u00D7 4) \u00D7 5=", commands2, true, true);
+
+            var commands3 = new[]
+            {
+                Command.Command2, Command.CommandMUL, Command.CommandOPENP, Command.CommandOPENP,
+                Command.Command3, Command.CommandCLOSEP, Command.Command4, Command.CommandCLOSEP,
+                Command.Command5, Command.CommandEQU, Command.CommandNULL
+            };
+            TestDriver.Test("120", "2 \u00D7 ((3) \u00D7 4) \u00D7 5=", commands3, true, true);
+
+            var commands4 = new[]
+            {
+                Command.CommandOPENP, Command.CommandOPENP, Command.Command8, Command.CommandCLOSEP,
+                Command.CommandPNT, Command.Command5, Command.CommandCLOSEP, Command.CommandPNT,
+                Command.Command5, Command.CommandEQU, Command.CommandNULL
+            };
+            TestDriver.Test("2", "((8) \u00D7 0.5) \u00D7 0.5=", commands4, true, true);
+
+            var repeatedEquals = new[]
+            {
+                Command.CommandOPENP, Command.CommandOPENP, Command.Command2, Command.CommandCLOSEP, Command.Command3,
+                Command.CommandCLOSEP, Command.Command4, Command.CommandEQU, Command.CommandEQU, Command.CommandNULL
+            };
+            TestDriver.Test("96", "24 \u00D7 4=", repeatedEquals, true, true);
+
+            var commands5 = new[] { Command.CommandCLEAR, Command.Command1, Command.CommandADD, Command.Command2, Command.CommandEQU, Command.CommandNULL };
+            TestDriver.Test("3", "1 + 2=", commands5, false, true);
+        }
+
+        [TestMethod]
         public void CalculatorManagerTestScientificError()
         {
             var commands1 = new[] { Command.Command1, Command.CommandDIV, Command.Command0, Command.CommandEQU, Command.CommandNULL };

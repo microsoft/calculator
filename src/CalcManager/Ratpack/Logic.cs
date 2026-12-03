@@ -16,8 +16,9 @@ namespace CalcManager.Ratpack
             intrat(ref pa, radix, precision);
             if (!zernum(pa.P))
             {
-                if (rat_gt(b, rat_max_exp, precision))
+                if (rat_gt(b, rat_max_exp, precision) || rat_lt(b, rat_min_exp, precision))
                 {
+                    // Both signs construct a power of two before applying the shift.
                     throw new Exception(CalcErr.CALC_E_DOMAIN.ToString());
                 }
                 int intb = rattoi32(b, radix, precision);
@@ -32,8 +33,9 @@ namespace CalcManager.Ratpack
             intrat(ref pa, radix, precision);
             if (!zernum(pa.P))
             {
-                if (rat_lt(b, rat_min_exp, precision))
+                if (rat_gt(b, rat_max_exp, precision) || rat_lt(b, rat_min_exp, precision))
                 {
+                    // Both signs construct a power of two before applying the shift.
                     throw new Exception(CalcErr.CALC_E_DOMAIN.ToString());
                 }
                 int intb = rattoi32(b, radix, precision);
