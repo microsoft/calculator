@@ -61,6 +61,11 @@ namespace CalculatorApp.ViewModel
         public RelayCommand<object> ButtonPressedCommand => _buttonPressedCommand ?? (_buttonPressedCommand = new RelayCommand<object>(OnButtonPressed));
         public RelayCommand<object> ButtonPressed => ButtonPressedCommand;
 
+        internal static string FormatTracePoint(double x, double y, string listSeparator)
+        {
+            return $"({x:R}{listSeparator} {y:N15})";
+        }
+
         public void UpdateVariables(IEnumerable<KeyValuePair<string, GraphControl.Variable>> variables)
         {
             Variables.Clear();

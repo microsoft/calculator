@@ -368,7 +368,8 @@ namespace CalculatorApp
         {
             GraphingControl.GetDisplayRanges(out double xAxisMin, out double xAxisMax, out double yAxisMin, out double yAxisMax);
 
-            TraceValue.Text = "(" + xPointValue.ToString("R") + ", " + yPointValue.ToString("N15") + ")";
+            TraceValue.Text = GraphingCalculatorViewModel.FormatTracePoint(
+                xPointValue, yPointValue, LocalizationSettings.GetInstance().GetListSeparator());
 
             var peer = FrameworkElementAutomationPeer.FromElement(TraceValue);
 
