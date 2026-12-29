@@ -12,6 +12,18 @@ namespace Calculator.Tests
     public class GraphingViewModelTests
     {
         [TestMethod]
+        public void TracePointUsesListSeparatorAndPreservesCoordinateFormats()
+        {
+            const double x = 1.25;
+            const double y = -1234.5;
+            string formattedX = x.ToString("R");
+            string formattedY = y.ToString("N15");
+
+            Assert.AreEqual($"({formattedX}; {formattedY})", GraphingCalculatorViewModel.FormatTracePoint(x, y, ";"));
+            Assert.AreEqual($"({formattedX}, {formattedY})", GraphingCalculatorViewModel.FormatTracePoint(x, y, ","));
+        }
+
+        [TestMethod]
         public void VariableViewModelProxiesTheGraphVariable()
         {
             var variable = new GraphControl.Variable(2)
