@@ -65,6 +65,7 @@ namespace CalcEngine
         bool HasDecimalPt();
         bool TryBeginExponent();
         void Backspace();
+        void SetDecimalValue(std::wstring_view value);
         void SetDecimalSymbol(wchar_t decSymbol);
         bool IsEmpty();
         std::wstring ToString(uint32_t radix);

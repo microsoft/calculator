@@ -187,6 +187,9 @@ namespace CalculatorManagerTest
         TEST_METHOD(CalculatorManagerTestModeChange);
 
         TEST_METHOD(CalculatorManagerTestMemory);
+        TEST_METHOD(CalculatorManagerTestEditRecalledNumber);
+        TEST_METHOD(CalculatorManagerTestEditedRecallImplicitMultiplication);
+        TEST_METHOD(CalculatorManagerTestRecallPreservesPrecision);
 
         TEST_METHOD(CalculatorManagerTestMaxDigitsReached);
         TEST_METHOD(CalculatorManagerTestMaxDigitsReached_LeadingDecimal);
@@ -840,6 +843,50 @@ namespace CalculatorManagerTest
                                  Command::Command0,       Command::Command0,   Command::CommandDIV, Command::Command6,   Command::Command4,
                                  Command::Command4,       Command::Command8,   Command::Command8,   Command::CommandEQU, Command::CommandNULL };
         TestDriver::Test(L"15,506", L"1000000000 \x00F7 64488=", commands14, true, false);
+    }
+
+    void CalculatorManagerTest::CalculatorManagerTestEditRecalledNumber()
+    {
+        for (auto mode : { Command::ModeBasic, Command::ModeScientific })
+        {
+            ExecuteCommands({ mode, Command::Command1, Command::Command2, Command::CommandADD, Command::Command3, Command::CommandEQU });
+            m_calculatorManager->MemorizeNumber();
+            m_calculatorManager->SendCommand(Command::CommandCLEAR);
+            m_calculatorManager->MemorizedNumberLoad(0);
+            m_calculatorManager->SendCommand(Command::CommandBACK);
+            VERIFY_ARE_EQUAL(wstring(L"1"), m_calculatorDisplayTester->GetPrimaryDisplay());
+
+            m_calculatorManager->MemorizedNumberLoad(0);
+            m_calculatorManager->SendCommand(Command::Command6);
+            VERIFY_ARE_EQUAL(wstring(L"156"), m_calculatorDisplayTester->GetPrimaryDisplay());
+        }
+    }
+
+    void CalculatorManagerTest::CalculatorManagerTestEditedRecallImplicitMultiplication()
+    {
+        m_calculatorManager->SetScientificMode();
+        ExecuteCommands({ Command::Command1, Command::Command2, Command::Command3 });
+        m_calculatorManager->MemorizeNumber();
+        ExecuteCommands({ Command::CommandCLEAR, Command::Command7, Command::CommandADD });
+        m_calculatorManager->MemorizedNumberLoad(0);
+        ExecuteCommands({ Command::CommandBACK, Command::CommandOPENP, Command::Command2, Command::CommandCLOSEP, Command::CommandEQU });
+        VERIFY_ARE_EQUAL(wstring(L"31"), m_calculatorDisplayTester->GetPrimaryDisplay());
+    }
+
+    void CalculatorManagerTest::CalculatorManagerTestRecallPreservesPrecision()
+    {
+        m_calculatorManager->SetStandardMode();
+        ExecuteCommands({ Command::Command1, Command::CommandDIV, Command::Command3, Command::CommandEQU });
+        m_calculatorManager->MemorizeNumber();
+        m_calculatorManager->SendCommand(Command::CommandCLEAR);
+        m_calculatorManager->MemorizedNumberLoad(0);
+        ExecuteCommands({ Command::CommandMUL, Command::Command3, Command::CommandEQU });
+        VERIFY_ARE_EQUAL(wstring(L"1"), m_calculatorDisplayTester->GetPrimaryDisplay());
+
+        // A second decimal point is ignored, so the original fraction must still be used.
+        m_calculatorManager->MemorizedNumberLoad(0);
+        ExecuteCommands({ Command::CommandPNT, Command::CommandMUL, Command::Command3, Command::CommandEQU });
+        VERIFY_ARE_EQUAL(wstring(L"1"), m_calculatorDisplayTester->GetPrimaryDisplay());
     }
 
     void CalculatorManagerTest::CalculatorManagerTestMemory()

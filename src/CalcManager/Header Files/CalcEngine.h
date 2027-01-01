@@ -60,6 +60,7 @@ public:
         __in_opt ICalcDisplay* pCalcDisplay,
         __in_opt std::shared_ptr<IHistoryDisplay> pHistoryDisplay);
     void ProcessCommand(OpCode wID);
+    void RecallMemory();
     void DisplayError(uint32_t nError);
     std::unique_ptr<CalcEngine::Rational> PersistedMemObject();
     void PersistedMemObject(CalcEngine::Rational const& memObject);
@@ -120,6 +121,7 @@ private:
     // if it hasn't yet been computed
     bool m_bChangeOp;              // Flag for changing operation
     bool m_bRecord;                // Global mode: recording or displaying
+    bool m_canEditRecalledNumber = false;
     bool m_bSetCalcState;          // Flag for setting the engine result state
     CalcEngine::CalcInput m_input; // Global calc input object for decimal strings
     NumberFormat m_nFE;            // Scientific notation conversion flag

@@ -208,6 +208,31 @@ bool CalcInput::TryBeginExponent()
     return true;
 }
 
+// Load the ungrouped decimal representation produced by NumberToString.
+void CalcInput::SetDecimalValue(wstring_view value)
+{
+    Clear();
+    for (const auto ch : value)
+    {
+        if (ch == m_decSymbol)
+        {
+            TryAddDecimalPt();
+        }
+        else if (ch == L'e')
+        {
+            TryBeginExponent();
+        }
+        else if (ch == L'-')
+        {
+            (m_hasExponent ? m_exponent : m_base).IsNegative(true);
+        }
+        else if (ch >= L'0' && ch <= L'9')
+        {
+            TryAddDigit(ch - L'0', 10, false, {}, 0, C_NUM_MAX_DIGITS);
+        }
+    }
+}
+
 void CalcInput::Backspace()
 {
     if (m_hasExponent)

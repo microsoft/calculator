@@ -98,6 +98,12 @@ void CCalcEngine::ClearDisplay()
     }
 }
 
+void CCalcEngine::RecallMemory()
+{
+    ProcessCommand(IDC_RECALL);
+    m_canEditRecalledNumber = !m_fIntegerMode && !m_bError;
+}
+
 void CCalcEngine::ProcessCommand(OpCode wParam)
 {
     if (m_openParenCount > m_nOp.size() || m_precedenceOpCount > m_nPrecOp.size() || m_openParenCount > m_precedenceOpCount)
@@ -105,6 +111,25 @@ void CCalcEngine::ProcessCommand(OpCode wParam)
         ProcessCommandWorker(IDC_CLEAR);
         return;
     }
+
+    // Keep the exact recalled value until the user edits its displayed digits.
+    if (m_canEditRecalledNumber && (IsDigitOpCode(wParam) || wParam == IDC_PNT || wParam == IDC_BACK || wParam == IDC_EXP))
+    {
+        const auto previous = m_numberString;
+        m_input.SetDecimalValue(previous);
+        m_bRecord = true;
+        ProcessCommandWorker(wParam);
+        // A rejected edit (e.g. at the digit limit) must not round the stored operand.
+        m_canEditRecalledNumber = (m_numberString == previous);
+        m_bRecord = !m_canEditRecalledNumber;
+        if (m_bRecord && m_nTempCom == IDC_RECALL)
+        {
+            // Backspace and EXP leave the last command unchanged. Keep the last typed digit for implicit multiplication.
+            m_nTempCom = IDC_0 + (previous.back() - L'0');
+        }
+        return;
+    }
+    m_canEditRecalledNumber = false;
 
     if (wParam == IDC_SET_RESULT)
     {

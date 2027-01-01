@@ -358,7 +358,7 @@ namespace CalculationManager
         }
 
         this->MemorizedNumberSelect(indexOfMemory);
-        m_currentCalculatorEngine->ProcessCommand(IDC_RECALL);
+        m_currentCalculatorEngine->RecallMemory();
         InputChanged();
     }
 
